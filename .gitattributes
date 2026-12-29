@@ -1,0 +1,6 @@
+# Skrip shell & Makefile harus LF agar jalan di Linux/Docker (cegah error CRLF dari Windows)
+*.sh text eol=lf
+Makefile text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.sql text eol=lf

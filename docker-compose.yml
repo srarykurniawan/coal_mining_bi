@@ -1,0 +1,91 @@
+# Coal Mining BI - Docker Compose
+#   make up        -> db + pipeline otomatis (lihat AUTO_RUN di .env)
+#   make pipeline  -> jalankan pipeline manual
+#   make pgadmin   -> tambah pgAdmin (profile "tools")
+name: coal_mining_bi
+
+x-db-env: &db-env
+  POSTGRES_USER: ${POSTGRES_USER:?isi POSTGRES_USER di file .env (salin dari .env.example)}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di file .env}
+  POSTGRES_DB: ${POSTGRES_DB:-coal_mining_bi}
+
+services:
+  # ---------------------------------------------------------------- PostgreSQL
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Skema dibuat otomatis HANYA saat volume pgdata masih kosong (urut abjad)
+      - ./sql/01_schemas_etl.sql:/docker-entrypoint-initdb.d/01_schemas_etl.sql:ro
+      - ./sql/02_dwh_tables.sql:/docker-entrypoint-initdb.d/02_dwh_tables.sql:ro
+      - ./sql/03_staging_tables.sql:/docker-entrypoint-initdb.d/03_staging_tables.sql:ro
+      - ./sql/04_indexes.sql:/docker-entrypoint-initdb.d/04_indexes.sql:ro
+    # Penyetelan ringan untuk bulk load ~0,9 juta baris
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c work_mem=32MB
+      -c maintenance_work_mem=256MB
+      -c max_wal_size=2GB
+      -c checkpoint_timeout=15min
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  # ---------------------------------------------------------------- Pipeline (generate -> validate -> ETL)
+  etl:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: coal-mining-bi:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      <<: *db-env
+      PGHOST: db
+      PGPORT: "5432"
+      TZ: ${TZ:-Asia/Jakarta}
+      AUTO_RUN: ${AUTO_RUN:-once}
+      ETL_MODE: ${ETL_MODE:-full}
+      ETL_CUTOFF: ${ETL_CUTOFF:-}
+      FORCE_REGEN: ${FORCE_REGEN:-0}
+    volumes:
+      # Seluruh proyek di-mount: hasil (data/, docs/, powerbi/) langsung muncul di komputer Anda
+      - ./:/app
+    restart: "no"
+    command: ["auto"]
+
+  # ---------------------------------------------------------------- pgAdmin (opsional)
+  pgadmin:
+    image: dpage/pgadmin4:8
+    profiles: ["tools"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?isi PGADMIN_DEFAULT_PASSWORD di file .env}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+
+volumes:
+  pgdata:
+  pgadmin_data:

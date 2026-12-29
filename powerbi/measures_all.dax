@@ -1,0 +1,328 @@
+// Coal Mining BI - DAX Measures Library (Patched for 'dwh <table_name>')
+// Cara pakai: Power BI Desktop > DAX query view > tempel > Run > Update model with changes.
+
+DEFINE
+    // ---------- Total Production ----------
+    MEASURE _Measures[Total Coal Production (ton)] =
+        SUM('dwh fact_production'[coal_ton])
+    MEASURE _Measures[Total Overburden (BCM)] =
+        SUM('dwh fact_production'[overburden_bcm])
+    MEASURE _Measures[Stripping Ratio (BCM/ton)] =
+        DIVIDE([Total Overburden (BCM)], [Total Coal Production (ton)])
+    MEASURE _Measures[Mining Hours] =
+        SUM('dwh fact_production'[working_hours])
+    MEASURE _Measures[Mining Productivity (ton/hr)] =
+        DIVIDE([Total Coal Production (ton)], [Mining Hours])
+    MEASURE _Measures[Average Daily Production (ton)] =
+        DIVIDE([Total Coal Production (ton)], DISTINCTCOUNT('dwh fact_production'[date_key]))
+
+    // ---------- Production Achievement & Target vs Actual ----------
+    MEASURE _Measures[Production Target (ton)] =
+        IF(ISFILTERED('dwh dim_pit') || ISFILTERED('dwh dim_shift'), BLANK(), SUM('dwh fact_target'[target_coal_ton]))
+    MEASURE _Measures[Production Achievement %] =
+        DIVIDE([Total Coal Production (ton)], [Production Target (ton)])
+    MEASURE _Measures[Production Variance (ton)] =
+        IF(ISBLANK([Production Target (ton)]), BLANK(), [Total Coal Production (ton)] - [Production Target (ton)])
+    MEASURE _Measures[Overburden Target (BCM)] =
+        IF(ISFILTERED('dwh dim_pit') || ISFILTERED('dwh dim_shift'), BLANK(), SUM('dwh fact_target'[target_overburden_bcm]))
+    MEASURE _Measures[Overburden Achievement %] =
+        DIVIDE([Total Overburden (BCM)], [Overburden Target (BCM)])
+    MEASURE _Measures[Sales Target (ton)] =
+        IF(ISFILTERED('dwh dim_customer') || ISFILTERED('dwh dim_coal_type') || ISFILTERED('dwh dim_destination') || ISFILTERED('dwh dim_stockpile'), BLANK(), SUM('dwh fact_target'[target_sales_ton]))
+    MEASURE _Measures[Sales Achievement %] =
+        DIVIDE([Total Sales Volume (ton)], [Sales Target (ton)])
+    MEASURE _Measures[Revenue Target (USD)] =
+        IF(ISFILTERED('dwh dim_customer') || ISFILTERED('dwh dim_coal_type') || ISFILTERED('dwh dim_destination') || ISFILTERED('dwh dim_stockpile'), BLANK(), SUM('dwh fact_target'[target_revenue_usd]))
+    MEASURE _Measures[Revenue Achievement %] =
+        DIVIDE([Total Revenue (USD)], [Revenue Target (USD)])
+    MEASURE _Measures[Target ASP (USD/ton)] =
+        DIVIDE([Revenue Target (USD)], [Sales Target (ton)])
+
+    // ---------- Sales Performance ----------
+    MEASURE _Measures[Total Sales Volume (ton)] =
+        SUM('dwh fact_sales'[volume_ton])
+    MEASURE _Measures[Shipment Count] =
+        DISTINCTCOUNT('dwh fact_sales'[shipment_no])
+    MEASURE _Measures[Average Shipment Size (ton)] =
+        DIVIDE([Total Sales Volume (ton)], [Shipment Count])
+    MEASURE _Measures[DMO Volume Share %] =
+        DIVIDE(CALCULATE([Total Sales Volume (ton)], 'dwh dim_customer'[market] = "Domestic (DMO)"), [Total Sales Volume (ton)])
+
+    // ---------- Revenue Analysis ----------
+    MEASURE _Measures[Total Revenue (USD)] =
+        SUM('dwh fact_sales'[revenue_usd])
+    MEASURE _Measures[Average Selling Price (USD/ton)] =
+        DIVIDE([Total Revenue (USD)], [Total Sales Volume (ton)])
+    MEASURE _Measures[Export Revenue Share %] =
+        DIVIDE(CALCULATE([Total Revenue (USD)], 'dwh dim_customer'[market] = "Export"), [Total Revenue (USD)])
+    MEASURE _Measures[Customer Contribution %] =
+        DIVIDE([Total Revenue (USD)], CALCULATE([Total Revenue (USD)], ALLSELECTED('dwh dim_customer')))
+
+    // ---------- Cost Analysis ----------
+    MEASURE _Measures[Total Operational Cost (USD)] =
+        SUM('dwh fact_cost'[actual_cost_usd])
+    MEASURE _Measures[Budget Cost (USD)] =
+        SUM('dwh fact_cost'[budget_cost_usd])
+    MEASURE _Measures[Budget Variance (USD)] =
+        [Total Operational Cost (USD)] - [Budget Cost (USD)]
+    MEASURE _Measures[Budget Utilization %] =
+        DIVIDE([Total Operational Cost (USD)], [Budget Cost (USD)])
+    MEASURE _Measures[Cost per Ton (USD/ton)] =
+        IF(ISFILTERED('dwh dim_pit') || ISFILTERED('dwh dim_shift'), BLANK(), DIVIDE([Total Operational Cost (USD)], [Total Coal Production (ton)]))
+    MEASURE _Measures[Fuel Cost (USD)] =
+        CALCULATE([Total Operational Cost (USD)], 'dwh dim_cost_category'[cost_category] = "Fuel")
+    MEASURE _Measures[Maintenance Cost (USD)] =
+        CALCULATE([Total Operational Cost (USD)], 'dwh dim_cost_category'[cost_category] = "Maintenance")
+    MEASURE _Measures[Labor Cost (USD)] =
+        CALCULATE([Total Operational Cost (USD)], 'dwh dim_cost_category'[cost_category] = "Labor")
+    MEASURE _Measures[Hauling Cost (USD)] =
+        CALCULATE([Total Operational Cost (USD)], 'dwh dim_cost_category'[cost_category] = "Hauling & Logistics")
+    MEASURE _Measures[Cost Share %] =
+        DIVIDE([Total Operational Cost (USD)], CALCULATE([Total Operational Cost (USD)], ALLSELECTED('dwh dim_cost_category')))
+
+    // ---------- Profitability Analysis ----------
+    MEASURE _Measures[Gross Profit (USD)] =
+        IF(
+            ISFILTERED('dwh dim_customer') || ISFILTERED('dwh dim_coal_type') || ISFILTERED('dwh dim_destination') || ISFILTERED('dwh dim_stockpile'),
+            BLANK(),
+            [Total Revenue (USD)] - CALCULATE([Total Operational Cost (USD)], REMOVEFILTERS('dwh dim_cost_category'))
+        )
+    MEASURE _Measures[Gross Margin %] =
+        DIVIDE([Gross Profit (USD)], [Total Revenue (USD)])
+    MEASURE _Measures[Profit per Ton Sold (USD/ton)] =
+        DIVIDE([Gross Profit (USD)], [Total Sales Volume (ton)])
+    MEASURE _Measures[Break-even ASP (USD/ton)] =
+        DIVIDE(CALCULATE([Total Operational Cost (USD)], REMOVEFILTERS('dwh dim_cost_category')), [Total Sales Volume (ton)])
+
+    // ---------- Inventory Analysis ----------
+    MEASURE _Measures[Closing Stock (ton)] =
+        VAR _lastDay = MAX('dwh fact_inventory'[date_key])
+        RETURN CALCULATE(SUM('dwh fact_inventory'[closing_ton]), 'dwh fact_inventory'[date_key] = _lastDay)
+    MEASURE _Measures[Opening Stock (ton)] =
+        VAR _firstDay = MIN('dwh fact_inventory'[date_key])
+        RETURN CALCULATE(SUM('dwh fact_inventory'[opening_ton]), 'dwh fact_inventory'[date_key] = _firstDay)
+    MEASURE _Measures[Stock In (ton)] =
+        SUM('dwh fact_inventory'[in_ton])
+    MEASURE _Measures[Stock Out (ton)] =
+        SUM('dwh fact_inventory'[out_ton])
+    MEASURE _Measures[Net Stock Movement (ton)] =
+        [Stock In (ton)] - [Stock Out (ton)]
+    MEASURE _Measures[Stockpile Utilization %] =
+        DIVIDE([Closing Stock (ton)], SUM('dwh dim_stockpile'[capacity_ton]))
+    MEASURE _Measures[Days of Inventory (days)] =
+        DIVIDE([Closing Stock (ton)], DIVIDE([Stock Out (ton)], DISTINCTCOUNT('dwh fact_inventory'[date_key])))
+    MEASURE _Measures[Stock Level Status] =
+        VAR _u = [Stockpile Utilization %]
+        RETURN SWITCH(TRUE(), ISBLANK(_u), BLANK(), _u < 0.25, "Low", _u > 0.40, "High", "Optimal")
+
+    // ---------- Equipment Productivity ----------
+    MEASURE _Measures[Scheduled Hours] =
+        SUM('dwh fact_equipment_usage'[scheduled_hrs])
+    MEASURE _Measures[Operating Hours] =
+        SUM('dwh fact_equipment_usage'[operating_hrs])
+    MEASURE _Measures[Standby Hours] =
+        SUM('dwh fact_equipment_usage'[standby_hrs])
+    MEASURE _Measures[Breakdown Hours] =
+        SUM('dwh fact_equipment_usage'[breakdown_hrs])
+    MEASURE _Measures[PM Hours] =
+        SUM('dwh fact_equipment_usage'[pm_hrs])
+    MEASURE _Measures[Available Hours] =
+        [Scheduled Hours] - [Breakdown Hours] - [PM Hours]
+    MEASURE _Measures[Physical Availability %] =
+        DIVIDE([Available Hours], [Scheduled Hours])
+    MEASURE _Measures[Utilization of Availability %] =
+        DIVIDE([Operating Hours], [Available Hours])
+    MEASURE _Measures[Effective Utilization %] =
+        DIVIDE([Operating Hours], [Scheduled Hours])
+    MEASURE _Measures[Availability Target %] =
+        IF(ISFILTERED('dwh dim_pit') || ISFILTERED('dwh dim_equipment'), BLANK(), AVERAGE('dwh fact_target'[target_availability_pct]) / 100)
+    MEASURE _Measures[Availability Gap vs Target (pp)] =
+        IF(ISBLANK([Availability Target %]), BLANK(), ([Physical Availability %] - [Availability Target %]) * 100)
+    MEASURE _Measures[Total Trips] =
+        SUM('dwh fact_hauling'[trips])
+    MEASURE _Measures[Hauling Volume (ton)] =
+        SUM('dwh fact_hauling'[volume_ton])
+    MEASURE _Measures[Average Payload per Trip (ton)] =
+        DIVIDE([Hauling Volume (ton)], [Total Trips])
+    MEASURE _Measures[Truck Productivity (ton/op hr)] =
+        DIVIDE([Hauling Volume (ton)], CALCULATE([Operating Hours], 'dwh dim_equipment'[equipment_type] = "Dump Truck"))
+    MEASURE _Measures[Excavator Productivity (BCM/op hr)] =
+        IF(
+            ISFILTERED('dwh dim_equipment'[equipment_code]),
+            BLANK(),
+            DIVIDE([Total Overburden (BCM)], CALCULATE([Operating Hours], 'dwh dim_equipment'[equipment_type] = "Excavator"))
+        )
+
+    // ---------- Fuel Consumption ----------
+    MEASURE _Measures[Total Fuel (L)] =
+        SUM('dwh fact_fuel'[fuel_liter])
+    MEASURE _Measures[Equipment Fuel Spend (USD)] =
+        SUM('dwh fact_fuel'[fuel_cost_usd])
+    MEASURE _Measures[Average Fuel Price (USD/L)] =
+        DIVIDE([Equipment Fuel Spend (USD)], [Total Fuel (L)])
+    MEASURE _Measures[Fuel Burn Rate (L/op hr)] =
+        DIVIDE([Total Fuel (L)], [Operating Hours])
+    MEASURE _Measures[Fuel per BCM (L/BCM)] =
+        IF(ISFILTERED('dwh dim_equipment'), BLANK(), DIVIDE([Total Fuel (L)], [Total Overburden (BCM)]))
+
+    // ---------- Maintenance Performance ----------
+    MEASURE _Measures[Maintenance WO Cost (USD)] =
+        SUM('dwh fact_maintenance'[maintenance_cost_usd])
+    MEASURE _Measures[Work Order Count] =
+        COUNTROWS('dwh fact_maintenance')
+    MEASURE _Measures[Corrective WO Count] =
+        CALCULATE([Work Order Count], 'dwh fact_maintenance'[wo_type] = "Corrective")
+    MEASURE _Measures[Planned Maintenance Ratio %] =
+        DIVIDE([PM Hours], [PM Hours] + [Breakdown Hours])
+    MEASURE _Measures[MTBF (hrs)] =
+        DIVIDE([Operating Hours], [Corrective WO Count])
+    MEASURE _Measures[MTTR (hrs)] =
+        DIVIDE(CALCULATE(SUM('dwh fact_maintenance'[downtime_hrs]), 'dwh fact_maintenance'[wo_type] = "Corrective"), [Corrective WO Count])
+    MEASURE _Measures[Maintenance Cost per Operating Hour (USD/hr)] =
+        DIVIDE([Maintenance WO Cost (USD)], [Operating Hours])
+
+    // ---------- Employee Productivity ----------
+    MEASURE _Measures[Active Employees] =
+        DISTINCTCOUNT('dwh fact_employee_perf'[employee_key])
+    MEASURE _Measures[Employee Worked Hours] =
+        SUM('dwh fact_employee_perf'[worked_hours])
+    MEASURE _Measures[Employee Labor Cost (USD)] =
+        SUM('dwh fact_employee_perf'[labor_cost_usd])
+    MEASURE _Measures[Average Attendance %] =
+        AVERAGE('dwh fact_employee_perf'[attendance_pct]) / 100
+    MEASURE _Measures[Average Productivity Score] =
+        AVERAGE('dwh fact_employee_perf'[productivity_score])
+    MEASURE _Measures[Overtime Hours] =
+        SUM('dwh fact_employee_perf'[overtime_hrs])
+    MEASURE _Measures[Overtime Ratio %] =
+        DIVIDE([Overtime Hours], [Employee Worked Hours])
+    MEASURE _Measures[Coal per Employee Hour (ton/manhour)] =
+        IF(ISFILTERED('dwh dim_employee'), BLANK(), DIVIDE([Total Coal Production (ton)], [Employee Worked Hours]))
+
+    // ---------- HSE Performance ----------
+    MEASURE _Measures[Total Incidents] =
+        COUNTROWS('dwh fact_hse')
+    MEASURE _Measures[LTI Count] =
+        CALCULATE([Total Incidents], 'dwh dim_incident_type'[is_lost_time] = 1)
+    MEASURE _Measures[Recordable Incidents] =
+        CALCULATE([Total Incidents], 'dwh dim_incident_type'[is_recordable] = 1)
+    MEASURE _Measures[Near Miss Count] =
+        CALCULATE([Total Incidents], 'dwh dim_incident_type'[incident_type] = "Near Miss")
+    MEASURE _Measures[Lost Days] =
+        SUM('dwh fact_hse'[lost_days])
+    MEASURE _Measures[Manhours Worked] =
+        SUM('dwh fact_hse_exposure'[manhours_worked])
+    MEASURE _Measures[LTIFR] =
+        DIVIDE([LTI Count] * 1000000, [Manhours Worked])
+    MEASURE _Measures[TRIFR] =
+        DIVIDE([Recordable Incidents] * 1000000, [Manhours Worked])
+    MEASURE _Measures[LTIFR Target] =
+        AVERAGE('dwh fact_target'[target_ltifr])
+    MEASURE _Measures[Days Since Last LTI] =
+        VAR _end = MAX('dwh dim_date'[date])
+        VAR _last =
+            CALCULATE(
+                MAX('dwh fact_hse'[transaction_date]),
+                'dwh dim_incident_type'[is_lost_time] = 1,
+                DATESBETWEEN('dwh dim_date'[date], BLANK(), _end)
+            )
+        RETURN IF(ISBLANK(_last), BLANK(), DATEDIFF(_last, _end, DAY))
+
+    // ---------- Coal Quality Analysis ----------
+    MEASURE _Measures[Quality Sample Count] =
+        COUNTROWS('dwh fact_coal_quality')
+    MEASURE _Measures[Average GCV (kcal/kg GAR)] =
+        AVERAGE('dwh fact_coal_quality'[gcv_gar_kcal])
+    MEASURE _Measures[Average Total Moisture (%)] =
+        AVERAGE('dwh fact_coal_quality'[total_moisture_pct])
+    MEASURE _Measures[Average Ash (%)] =
+        AVERAGE('dwh fact_coal_quality'[ash_pct])
+    MEASURE _Measures[Average Sulphur (%)] =
+        AVERAGE('dwh fact_coal_quality'[sulphur_pct])
+    MEASURE _Measures[Off-Spec Sample %] =
+        VAR _off =
+            COUNTROWS(
+                FILTER(
+                    'dwh fact_coal_quality',
+                    'dwh fact_coal_quality'[total_moisture_pct] > RELATED('dwh dim_coal_type'[tm_max_pct])
+                        || 'dwh fact_coal_quality'[ash_pct] > RELATED('dwh dim_coal_type'[ash_max_pct])
+                        || 'dwh fact_coal_quality'[sulphur_pct] > RELATED('dwh dim_coal_type'[sulphur_max_pct])
+                )
+            )
+        RETURN DIVIDE(_off, [Quality Sample Count])
+
+    // ---------- Time Intelligence (YTD, MoM, YoY, Running Total) ----------
+    MEASURE _Measures[Coal Production YTD (ton)] =
+        TOTALYTD([Total Coal Production (ton)], 'dwh dim_date'[date])
+    MEASURE _Measures[Coal Production PM (ton)] =
+        CALCULATE([Total Coal Production (ton)], DATEADD('dwh dim_date'[date], -1, MONTH))
+    MEASURE _Measures[Coal Production MoM %] =
+        DIVIDE([Total Coal Production (ton)] - [Coal Production PM (ton)], [Coal Production PM (ton)])
+    MEASURE _Measures[Coal Production PY (ton)] =
+        CALCULATE([Total Coal Production (ton)], SAMEPERIODLASTYEAR('dwh dim_date'[date]))
+    MEASURE _Measures[Coal Production YoY %] =
+        DIVIDE([Total Coal Production (ton)] - [Coal Production PY (ton)], [Coal Production PY (ton)])
+    MEASURE _Measures[Revenue YTD (USD)] =
+        TOTALYTD([Total Revenue (USD)], 'dwh dim_date'[date])
+    MEASURE _Measures[Revenue MoM %] =
+        VAR _pm = CALCULATE([Total Revenue (USD)], DATEADD('dwh dim_date'[date], -1, MONTH))
+        RETURN DIVIDE([Total Revenue (USD)] - _pm, _pm)
+    MEASURE _Measures[Revenue YoY %] =
+        VAR _py = CALCULATE([Total Revenue (USD)], SAMEPERIODLASTYEAR('dwh dim_date'[date]))
+        RETURN DIVIDE([Total Revenue (USD)] - _py, _py)
+    MEASURE _Measures[Operational Cost YTD (USD)] =
+        TOTALYTD([Total Operational Cost (USD)], 'dwh dim_date'[date])
+    MEASURE _Measures[Operational Cost MoM %] =
+        VAR _pm = CALCULATE([Total Operational Cost (USD)], DATEADD('dwh dim_date'[date], -1, MONTH))
+        RETURN DIVIDE([Total Operational Cost (USD)] - _pm, _pm)
+    MEASURE _Measures[Operational Cost YoY %] =
+        VAR _py = CALCULATE([Total Operational Cost (USD)], SAMEPERIODLASTYEAR('dwh dim_date'[date]))
+        RETURN DIVIDE([Total Operational Cost (USD)] - _py, _py)
+    MEASURE _Measures[Cost per Ton YoY %] =
+        VAR _py = CALCULATE([Cost per Ton (USD/ton)], SAMEPERIODLASTYEAR('dwh dim_date'[date]))
+        RETURN DIVIDE([Cost per Ton (USD/ton)] - _py, _py)
+    MEASURE _Measures[Cumulative Production (ton)] =
+        CALCULATE([Total Coal Production (ton)], FILTER(ALLSELECTED('dwh dim_date'[date]), 'dwh dim_date'[date] <= MAX('dwh dim_date'[date])))
+    MEASURE _Measures[Cumulative Revenue (USD)] =
+        CALCULATE([Total Revenue (USD)], FILTER(ALLSELECTED('dwh dim_date'[date]), 'dwh dim_date'[date] <= MAX('dwh dim_date'[date])))
+
+    // ---------- Ranking ----------
+    MEASURE _Measures[Area Production Rank] =
+        RANKX(ALLSELECTED('dwh dim_mining_area'[area_name]), [Total Coal Production (ton)], , DESC, DENSE)
+    MEASURE _Measures[Pit Productivity Rank] =
+        RANKX(ALLSELECTED('dwh dim_pit'[pit_name]), [Mining Productivity (ton/hr)], , DESC, DENSE)
+    MEASURE _Measures[Customer Revenue Rank] =
+        RANKX(ALLSELECTED('dwh dim_customer'[customer_name]), [Total Revenue (USD)], , DESC, DENSE)
+    MEASURE _Measures[Equipment Availability Rank (worst = 1)] =
+        RANKX(ALLSELECTED('dwh dim_equipment'[equipment_code]), [Physical Availability %], , ASC, DENSE)
+
+    // ---------- Variance Analysis ----------
+    MEASURE _Measures[Revenue Variance vs Target (USD)] =
+        IF(ISBLANK([Revenue Target (USD)]), BLANK(), [Total Revenue (USD)] - [Revenue Target (USD)])
+    MEASURE _Measures[Revenue Volume Effect (USD)] =
+        IF(ISBLANK([Sales Target (ton)]), BLANK(), ([Total Sales Volume (ton)] - [Sales Target (ton)]) * [Target ASP (USD/ton)])
+    MEASURE _Measures[Revenue Price Effect (USD)] =
+        IF(ISBLANK([Target ASP (USD/ton)]), BLANK(), ([Average Selling Price (USD/ton)] - [Target ASP (USD/ton)]) * [Total Sales Volume (ton)])
+    MEASURE _Measures[Cost Variance %] =
+        DIVIDE([Budget Variance (USD)], [Budget Cost (USD)])
+
+    // ---------- Dashboard Formatting (Dynamic Titles & Conditional Colors) ----------
+    MEASURE _Measures[Report Period Label] =
+        VAR _from = MIN('dwh dim_date'[date])
+        VAR _to = MAX('dwh dim_date'[date])
+        RETURN FORMAT(_from, "d MMM yyyy") & " - " & FORMAT(_to, "d MMM yyyy")
+    MEASURE _Measures[Area Selection Label] =
+        SELECTEDVALUE('dwh dim_mining_area'[area_name], "Semua Area")
+    MEASURE _Measures[Executive Page Title] =
+        "Executive Summary | " & [Area Selection Label] & " | " & [Report Period Label]
+    MEASURE _Measures[Production Achievement Color] =
+        SWITCH(TRUE(), ISBLANK([Production Achievement %]), "#9E9E9E", [Production Achievement %] >= 1, "#2E7D32", [Production Achievement %] >= 0.95, "#F9A825", "#C62828")
+    MEASURE _Measures[Cost Variance Color] =
+        SWITCH(TRUE(), ISBLANK([Cost Variance %]), "#9E9E9E", [Cost Variance %] > 0.02, "#C62828", [Cost Variance %] > 0, "#F9A825", "#2E7D32")
+    MEASURE _Measures[Availability Color] =
+        SWITCH(TRUE(), ISBLANK([Availability Gap vs Target (pp)]), "#9E9E9E", [Availability Gap vs Target (pp)] >= 0, "#2E7D32", [Availability Gap vs Target (pp)] >= -3, "#F9A825", "#C62828")
+    MEASURE _Measures[LTIFR Color] =
+        SWITCH(TRUE(), ISBLANK([LTIFR]), "#9E9E9E", [LTIFR] <= [LTIFR Target], "#2E7D32", [LTIFR] <= [LTIFR Target] * 1.5, "#F9A825", "#C62828")
+
+EVALUATE
+ROW("Measures defined", 127)

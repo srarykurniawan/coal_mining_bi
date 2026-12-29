@@ -1,0 +1,146 @@
+table,name,expression,format_string,display_folder
+_Measures,Total Coal Production (ton),SUM(fact_production[coal_ton]),"#,0",Total Production
+_Measures,Total Overburden (BCM),SUM(fact_production[overburden_bcm]),"#,0",Total Production
+_Measures,Stripping Ratio (BCM/ton),"DIVIDE([Total Overburden (BCM)], [Total Coal Production (ton)])",0.00,Total Production
+_Measures,Mining Hours,SUM(fact_production[working_hours]),"#,0",Total Production
+_Measures,Mining Productivity (ton/hr),"DIVIDE([Total Coal Production (ton)], [Mining Hours])","#,0.0",Total Production
+_Measures,Average Daily Production (ton),"DIVIDE([Total Coal Production (ton)], DISTINCTCOUNT(fact_production[date_key]))","#,0",Total Production
+_Measures,Production Target (ton),"IF(ISFILTERED(dim_pit) || ISFILTERED(dim_shift), BLANK(), SUM(fact_target[target_coal_ton]))","#,0",Production Achievement & Target vs Actual
+_Measures,Production Achievement %,"DIVIDE([Total Coal Production (ton)], [Production Target (ton)])",0.0%,Production Achievement & Target vs Actual
+_Measures,Production Variance (ton),"IF(ISBLANK([Production Target (ton)]), BLANK(), [Total Coal Production (ton)] - [Production Target (ton)])","#,0;-#,0",Production Achievement & Target vs Actual
+_Measures,Overburden Target (BCM),"IF(ISFILTERED(dim_pit) || ISFILTERED(dim_shift), BLANK(), SUM(fact_target[target_overburden_bcm]))","#,0",Production Achievement & Target vs Actual
+_Measures,Overburden Achievement %,"DIVIDE([Total Overburden (BCM)], [Overburden Target (BCM)])",0.0%,Production Achievement & Target vs Actual
+_Measures,Sales Target (ton),"IF(ISFILTERED(dim_customer) || ISFILTERED(dim_coal_type) || ISFILTERED(dim_destination) || ISFILTERED(dim_stockpile), BLANK(), SUM(fact_target[target_sales_ton]))","#,0",Production Achievement & Target vs Actual
+_Measures,Sales Achievement %,"DIVIDE([Total Sales Volume (ton)], [Sales Target (ton)])",0.0%,Production Achievement & Target vs Actual
+_Measures,Revenue Target (USD),"IF(ISFILTERED(dim_customer) || ISFILTERED(dim_coal_type) || ISFILTERED(dim_destination) || ISFILTERED(dim_stockpile), BLANK(), SUM(fact_target[target_revenue_usd]))","$#,0",Production Achievement & Target vs Actual
+_Measures,Revenue Achievement %,"DIVIDE([Total Revenue (USD)], [Revenue Target (USD)])",0.0%,Production Achievement & Target vs Actual
+_Measures,Target ASP (USD/ton),"DIVIDE([Revenue Target (USD)], [Sales Target (ton)])","$#,0.00",Production Achievement & Target vs Actual
+_Measures,Total Sales Volume (ton),SUM(fact_sales[volume_ton]),"#,0",Sales Performance
+_Measures,Shipment Count,DISTINCTCOUNT(fact_sales[shipment_no]),"#,0",Sales Performance
+_Measures,Average Shipment Size (ton),"DIVIDE([Total Sales Volume (ton)], [Shipment Count])","#,0",Sales Performance
+_Measures,DMO Volume Share %,"DIVIDE(CALCULATE([Total Sales Volume (ton)], dim_customer[market] = ""Domestic (DMO)""), [Total Sales Volume (ton)])",0.0%,Sales Performance
+_Measures,Total Revenue (USD),SUM(fact_sales[revenue_usd]),"$#,0",Revenue Analysis
+_Measures,Average Selling Price (USD/ton),"DIVIDE([Total Revenue (USD)], [Total Sales Volume (ton)])","$#,0.00",Revenue Analysis
+_Measures,Export Revenue Share %,"DIVIDE(CALCULATE([Total Revenue (USD)], dim_customer[market] = ""Export""), [Total Revenue (USD)])",0.0%,Revenue Analysis
+_Measures,Customer Contribution %,"DIVIDE([Total Revenue (USD)], CALCULATE([Total Revenue (USD)], ALLSELECTED(dim_customer)))",0.0%,Revenue Analysis
+_Measures,Total Operational Cost (USD),SUM(fact_cost[actual_cost_usd]),"$#,0",Cost Analysis
+_Measures,Budget Cost (USD),SUM(fact_cost[budget_cost_usd]),"$#,0",Cost Analysis
+_Measures,Budget Variance (USD),[Total Operational Cost (USD)] - [Budget Cost (USD)],"$#,0;-$#,0",Cost Analysis
+_Measures,Budget Utilization %,"DIVIDE([Total Operational Cost (USD)], [Budget Cost (USD)])",0.0%,Cost Analysis
+_Measures,Cost per Ton (USD/ton),"IF(ISFILTERED(dim_pit) || ISFILTERED(dim_shift), BLANK(), DIVIDE([Total Operational Cost (USD)], [Total Coal Production (ton)]))","$#,0.00",Cost Analysis
+_Measures,Fuel Cost (USD),"CALCULATE([Total Operational Cost (USD)], dim_cost_category[cost_category] = ""Fuel"")","$#,0",Cost Analysis
+_Measures,Maintenance Cost (USD),"CALCULATE([Total Operational Cost (USD)], dim_cost_category[cost_category] = ""Maintenance"")","$#,0",Cost Analysis
+_Measures,Labor Cost (USD),"CALCULATE([Total Operational Cost (USD)], dim_cost_category[cost_category] = ""Labor"")","$#,0",Cost Analysis
+_Measures,Hauling Cost (USD),"CALCULATE([Total Operational Cost (USD)], dim_cost_category[cost_category] = ""Hauling & Logistics"")","$#,0",Cost Analysis
+_Measures,Cost Share %,"DIVIDE([Total Operational Cost (USD)], CALCULATE([Total Operational Cost (USD)], ALLSELECTED(dim_cost_category)))",0.0%,Cost Analysis
+_Measures,Gross Profit (USD),"IF(ISFILTERED(dim_customer) || ISFILTERED(dim_coal_type) || ISFILTERED(dim_destination) || ISFILTERED(dim_stockpile), BLANK(),
+    [Total Revenue (USD)] - CALCULATE([Total Operational Cost (USD)], REMOVEFILTERS(dim_cost_category)))","$#,0;-$#,0",Profitability Analysis
+_Measures,Gross Margin %,"DIVIDE([Gross Profit (USD)], [Total Revenue (USD)])",0.0%,Profitability Analysis
+_Measures,Profit per Ton Sold (USD/ton),"DIVIDE([Gross Profit (USD)], [Total Sales Volume (ton)])","$#,0.00",Profitability Analysis
+_Measures,Break-even ASP (USD/ton),"DIVIDE(CALCULATE([Total Operational Cost (USD)], REMOVEFILTERS(dim_cost_category)), [Total Sales Volume (ton)])","$#,0.00",Profitability Analysis
+_Measures,Closing Stock (ton),"VAR _lastDay = MAX(fact_inventory[date_key])
+RETURN CALCULATE(SUM(fact_inventory[closing_ton]), fact_inventory[date_key] = _lastDay)","#,0",Inventory Analysis
+_Measures,Opening Stock (ton),"VAR _firstDay = MIN(fact_inventory[date_key])
+RETURN CALCULATE(SUM(fact_inventory[opening_ton]), fact_inventory[date_key] = _firstDay)","#,0",Inventory Analysis
+_Measures,Stock In (ton),SUM(fact_inventory[in_ton]),"#,0",Inventory Analysis
+_Measures,Stock Out (ton),SUM(fact_inventory[out_ton]),"#,0",Inventory Analysis
+_Measures,Net Stock Movement (ton),[Stock In (ton)] - [Stock Out (ton)],"#,0;-#,0",Inventory Analysis
+_Measures,Stockpile Utilization %,"DIVIDE([Closing Stock (ton)], SUM(dim_stockpile[capacity_ton]))",0.0%,Inventory Analysis
+_Measures,Days of Inventory (days),"DIVIDE([Closing Stock (ton)], DIVIDE([Stock Out (ton)], DISTINCTCOUNT(fact_inventory[date_key])))","#,0.0",Inventory Analysis
+_Measures,Stock Level Status,"VAR _u = [Stockpile Utilization %]
+RETURN SWITCH(TRUE(), ISBLANK(_u), BLANK(), _u < 0.25, ""Low"", _u > 0.40, ""High"", ""Optimal"")",@,Inventory Analysis
+_Measures,Scheduled Hours,SUM(fact_equipment_usage[scheduled_hrs]),"#,0",Equipment Productivity
+_Measures,Operating Hours,SUM(fact_equipment_usage[operating_hrs]),"#,0",Equipment Productivity
+_Measures,Standby Hours,SUM(fact_equipment_usage[standby_hrs]),"#,0",Equipment Productivity
+_Measures,Breakdown Hours,SUM(fact_equipment_usage[breakdown_hrs]),"#,0",Equipment Productivity
+_Measures,PM Hours,SUM(fact_equipment_usage[pm_hrs]),"#,0",Equipment Productivity
+_Measures,Available Hours,[Scheduled Hours] - [Breakdown Hours] - [PM Hours],"#,0",Equipment Productivity
+_Measures,Physical Availability %,"DIVIDE([Available Hours], [Scheduled Hours])",0.0%,Equipment Productivity
+_Measures,Utilization of Availability %,"DIVIDE([Operating Hours], [Available Hours])",0.0%,Equipment Productivity
+_Measures,Effective Utilization %,"DIVIDE([Operating Hours], [Scheduled Hours])",0.0%,Equipment Productivity
+_Measures,Availability Target %,"IF(ISFILTERED(dim_pit) || ISFILTERED(dim_equipment), BLANK(), AVERAGE(fact_target[target_availability_pct]) / 100)",0.0%,Equipment Productivity
+_Measures,Availability Gap vs Target (pp),"IF(ISBLANK([Availability Target %]), BLANK(), ([Physical Availability %] - [Availability Target %]) * 100)",0.0;-0.0,Equipment Productivity
+_Measures,Total Trips,SUM(fact_hauling[trips]),"#,0",Equipment Productivity
+_Measures,Hauling Volume (ton),SUM(fact_hauling[volume_ton]),"#,0",Equipment Productivity
+_Measures,Average Payload per Trip (ton),"DIVIDE([Hauling Volume (ton)], [Total Trips])","#,0.0",Equipment Productivity
+_Measures,Truck Productivity (ton/op hr),"DIVIDE([Hauling Volume (ton)], CALCULATE([Operating Hours], dim_equipment[equipment_type] = ""Dump Truck""))","#,0.0",Equipment Productivity
+_Measures,Excavator Productivity (BCM/op hr),"IF(ISFILTERED(dim_equipment[equipment_code]), BLANK(),
+    DIVIDE([Total Overburden (BCM)], CALCULATE([Operating Hours], dim_equipment[equipment_type] = ""Excavator"")))","#,0.0",Equipment Productivity
+_Measures,Total Fuel (L),SUM(fact_fuel[fuel_liter]),"#,0",Fuel Consumption
+_Measures,Equipment Fuel Spend (USD),SUM(fact_fuel[fuel_cost_usd]),"$#,0",Fuel Consumption
+_Measures,Average Fuel Price (USD/L),"DIVIDE([Equipment Fuel Spend (USD)], [Total Fuel (L)])","$#,0.000",Fuel Consumption
+_Measures,Fuel Burn Rate (L/op hr),"DIVIDE([Total Fuel (L)], [Operating Hours])","#,0.0",Fuel Consumption
+_Measures,Fuel per BCM (L/BCM),"IF(ISFILTERED(dim_equipment), BLANK(), DIVIDE([Total Fuel (L)], [Total Overburden (BCM)]))","#,0.000",Fuel Consumption
+_Measures,Maintenance WO Cost (USD),SUM(fact_maintenance[maintenance_cost_usd]),"$#,0",Maintenance Performance
+_Measures,Work Order Count,COUNTROWS(fact_maintenance),"#,0",Maintenance Performance
+_Measures,Corrective WO Count,"CALCULATE([Work Order Count], fact_maintenance[wo_type] = ""Corrective"")","#,0",Maintenance Performance
+_Measures,Planned Maintenance Ratio %,"DIVIDE([PM Hours], [PM Hours] + [Breakdown Hours])",0.0%,Maintenance Performance
+_Measures,MTBF (hrs),"DIVIDE([Operating Hours], [Corrective WO Count])","#,0.0",Maintenance Performance
+_Measures,MTTR (hrs),"DIVIDE(CALCULATE(SUM(fact_maintenance[downtime_hrs]), fact_maintenance[wo_type] = ""Corrective""), [Corrective WO Count])","#,0.00",Maintenance Performance
+_Measures,Maintenance Cost per Operating Hour (USD/hr),"DIVIDE([Maintenance WO Cost (USD)], [Operating Hours])","$#,0.00",Maintenance Performance
+_Measures,Active Employees,DISTINCTCOUNT(fact_employee_perf[employee_key]),"#,0",Employee Productivity
+_Measures,Employee Worked Hours,SUM(fact_employee_perf[worked_hours]),"#,0",Employee Productivity
+_Measures,Employee Labor Cost (USD),SUM(fact_employee_perf[labor_cost_usd]),"$#,0",Employee Productivity
+_Measures,Average Attendance %,AVERAGE(fact_employee_perf[attendance_pct]) / 100,0.0%,Employee Productivity
+_Measures,Average Productivity Score,AVERAGE(fact_employee_perf[productivity_score]),0.0,Employee Productivity
+_Measures,Overtime Hours,SUM(fact_employee_perf[overtime_hrs]),"#,0",Employee Productivity
+_Measures,Overtime Ratio %,"DIVIDE([Overtime Hours], [Employee Worked Hours])",0.0%,Employee Productivity
+_Measures,Coal per Employee Hour (ton/manhour),"IF(ISFILTERED(dim_employee), BLANK(), DIVIDE([Total Coal Production (ton)], [Employee Worked Hours]))","#,0.000",Employee Productivity
+_Measures,Total Incidents,COUNTROWS(fact_hse),"#,0",HSE Performance
+_Measures,LTI Count,"CALCULATE([Total Incidents], dim_incident_type[is_lost_time] = 1)","#,0",HSE Performance
+_Measures,Recordable Incidents,"CALCULATE([Total Incidents], dim_incident_type[is_recordable] = 1)","#,0",HSE Performance
+_Measures,Near Miss Count,"CALCULATE([Total Incidents], dim_incident_type[incident_type] = ""Near Miss"")","#,0",HSE Performance
+_Measures,Lost Days,SUM(fact_hse[lost_days]),"#,0",HSE Performance
+_Measures,Manhours Worked,SUM(fact_hse_exposure[manhours_worked]),"#,0",HSE Performance
+_Measures,LTIFR,"DIVIDE([LTI Count] * 1000000, [Manhours Worked])",0.00,HSE Performance
+_Measures,TRIFR,"DIVIDE([Recordable Incidents] * 1000000, [Manhours Worked])",0.00,HSE Performance
+_Measures,LTIFR Target,AVERAGE(fact_target[target_ltifr]),0.00,HSE Performance
+_Measures,Days Since Last LTI,"VAR _end = MAX(dim_date[date])
+VAR _last = CALCULATE(MAX(fact_hse[transaction_date]), dim_incident_type[is_lost_time] = 1, FILTER(ALL(dim_date[date]), dim_date[date] <= _end))
+RETURN IF(ISBLANK(_last), BLANK(), DATEDIFF(_last, _end, DAY))","#,0",HSE Performance
+_Measures,Quality Sample Count,COUNTROWS(fact_coal_quality),"#,0",Coal Quality Analysis
+_Measures,Average GCV (kcal/kg GAR),AVERAGE(fact_coal_quality[gcv_gar_kcal]),"#,0",Coal Quality Analysis
+_Measures,Average Total Moisture (%),AVERAGE(fact_coal_quality[total_moisture_pct]),0.0,Coal Quality Analysis
+_Measures,Average Ash (%),AVERAGE(fact_coal_quality[ash_pct]),0.00,Coal Quality Analysis
+_Measures,Average Sulphur (%),AVERAGE(fact_coal_quality[sulphur_pct]),0.00,Coal Quality Analysis
+_Measures,Off-Spec Sample %,"VAR _off = COUNTROWS(FILTER(fact_coal_quality,
+    fact_coal_quality[total_moisture_pct] > RELATED(dim_coal_type[tm_max_pct])
+    || fact_coal_quality[ash_pct] > RELATED(dim_coal_type[ash_max_pct])
+    || fact_coal_quality[sulphur_pct] > RELATED(dim_coal_type[sulphur_max_pct])))
+RETURN DIVIDE(_off, [Quality Sample Count])",0.0%,Coal Quality Analysis
+_Measures,Coal Production YTD (ton),"TOTALYTD([Total Coal Production (ton)], dim_date[date])","#,0","Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Coal Production PM (ton),"CALCULATE([Total Coal Production (ton)], DATEADD(dim_date[date], -1, MONTH))","#,0","Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Coal Production MoM %,"DIVIDE([Total Coal Production (ton)] - [Coal Production PM (ton)], [Coal Production PM (ton)])",+0.0%;-0.0%,"Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Coal Production PY (ton),"CALCULATE([Total Coal Production (ton)], SAMEPERIODLASTYEAR(dim_date[date]))","#,0","Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Coal Production YoY %,"DIVIDE([Total Coal Production (ton)] - [Coal Production PY (ton)], [Coal Production PY (ton)])",+0.0%;-0.0%,"Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Revenue YTD (USD),"TOTALYTD([Total Revenue (USD)], dim_date[date])","$#,0","Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Revenue MoM %,"VAR _pm = CALCULATE([Total Revenue (USD)], DATEADD(dim_date[date], -1, MONTH))
+RETURN DIVIDE([Total Revenue (USD)] - _pm, _pm)",+0.0%;-0.0%,"Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Revenue YoY %,"VAR _py = CALCULATE([Total Revenue (USD)], SAMEPERIODLASTYEAR(dim_date[date]))
+RETURN DIVIDE([Total Revenue (USD)] - _py, _py)",+0.0%;-0.0%,"Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Operational Cost YTD (USD),"TOTALYTD([Total Operational Cost (USD)], dim_date[date])","$#,0","Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Operational Cost MoM %,"VAR _pm = CALCULATE([Total Operational Cost (USD)], DATEADD(dim_date[date], -1, MONTH))
+RETURN DIVIDE([Total Operational Cost (USD)] - _pm, _pm)",+0.0%;-0.0%,"Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Operational Cost YoY %,"VAR _py = CALCULATE([Total Operational Cost (USD)], SAMEPERIODLASTYEAR(dim_date[date]))
+RETURN DIVIDE([Total Operational Cost (USD)] - _py, _py)",+0.0%;-0.0%,"Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Cost per Ton YoY %,"VAR _py = CALCULATE([Cost per Ton (USD/ton)], SAMEPERIODLASTYEAR(dim_date[date]))
+RETURN DIVIDE([Cost per Ton (USD/ton)] - _py, _py)",+0.0%;-0.0%,"Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Cumulative Production (ton),"CALCULATE([Total Coal Production (ton)], FILTER(ALLSELECTED(dim_date[date]), dim_date[date] <= MAX(dim_date[date])))","#,0","Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Cumulative Revenue (USD),"CALCULATE([Total Revenue (USD)], FILTER(ALLSELECTED(dim_date[date]), dim_date[date] <= MAX(dim_date[date])))","$#,0","Time Intelligence (YTD, MoM, YoY, Running Total)"
+_Measures,Area Production Rank,"RANKX(ALLSELECTED(dim_mining_area[area_name]), [Total Coal Production (ton)], , DESC, DENSE)",0,Ranking
+_Measures,Pit Productivity Rank,"RANKX(ALLSELECTED(dim_pit[pit_name]), [Mining Productivity (ton/hr)], , DESC, DENSE)",0,Ranking
+_Measures,Customer Revenue Rank,"RANKX(ALLSELECTED(dim_customer[customer_name]), [Total Revenue (USD)], , DESC, DENSE)",0,Ranking
+_Measures,Equipment Availability Rank (worst = 1),"RANKX(ALLSELECTED(dim_equipment[equipment_code]), [Physical Availability %], , ASC, DENSE)",0,Ranking
+_Measures,Revenue Variance vs Target (USD),"IF(ISBLANK([Revenue Target (USD)]), BLANK(), [Total Revenue (USD)] - [Revenue Target (USD)])","$#,0;-$#,0",Variance Analysis
+_Measures,Revenue Volume Effect (USD),"IF(ISBLANK([Sales Target (ton)]), BLANK(), ([Total Sales Volume (ton)] - [Sales Target (ton)]) * [Target ASP (USD/ton)])","$#,0;-$#,0",Variance Analysis
+_Measures,Revenue Price Effect (USD),"IF(ISBLANK([Target ASP (USD/ton)]), BLANK(), ([Average Selling Price (USD/ton)] - [Target ASP (USD/ton)]) * [Total Sales Volume (ton)])","$#,0;-$#,0",Variance Analysis
+_Measures,Cost Variance %,"DIVIDE([Budget Variance (USD)], [Budget Cost (USD)])",+0.0%;-0.0%,Variance Analysis
+_Measures,Report Period Label,"VAR _from = MIN(dim_date[date])
+VAR _to = MAX(dim_date[date])
+RETURN FORMAT(_from, ""d MMM yyyy"") & "" - "" & FORMAT(_to, ""d MMM yyyy"")",@,Dashboard Formatting (Dynamic Titles & Conditional Colors)
+_Measures,Area Selection Label,"SELECTEDVALUE(dim_mining_area[area_name], ""Semua Area"")",@,Dashboard Formatting (Dynamic Titles & Conditional Colors)
+_Measures,Executive Page Title,"""Executive Summary | "" & [Area Selection Label] & "" | "" & [Report Period Label]",@,Dashboard Formatting (Dynamic Titles & Conditional Colors)
+_Measures,Production Achievement Color,"SWITCH(TRUE(), ISBLANK([Production Achievement %]), ""#9E9E9E"", [Production Achievement %] >= 1, ""#2E7D32"", [Production Achievement %] >= 0.95, ""#F9A825"", ""#C62828"")",@,Dashboard Formatting (Dynamic Titles & Conditional Colors)
+_Measures,Cost Variance Color,"SWITCH(TRUE(), ISBLANK([Cost Variance %]), ""#9E9E9E"", [Cost Variance %] > 0.02, ""#C62828"", [Cost Variance %] > 0, ""#F9A825"", ""#2E7D32"")",@,Dashboard Formatting (Dynamic Titles & Conditional Colors)
+_Measures,Availability Color,"SWITCH(TRUE(), ISBLANK([Availability Gap vs Target (pp)]), ""#9E9E9E"", [Availability Gap vs Target (pp)] >= 0, ""#2E7D32"", [Availability Gap vs Target (pp)] >= -3, ""#F9A825"", ""#C62828"")",@,Dashboard Formatting (Dynamic Titles & Conditional Colors)
+_Measures,LTIFR Color,"SWITCH(TRUE(), ISBLANK([LTIFR]), ""#9E9E9E"", [LTIFR] <= [LTIFR Target], ""#2E7D32"", [LTIFR] <= [LTIFR Target] * 1.5, ""#F9A825"", ""#C62828"")",@,Dashboard Formatting (Dynamic Titles & Conditional Colors)

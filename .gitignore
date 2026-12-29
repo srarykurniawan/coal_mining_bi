@@ -1,0 +1,15 @@
+# rahasia & lokal
+.env
+# Python
+__pycache__/
+*.pyc
+.venv/
+# data besar yang dapat dibuat ulang (python/generate_data.py)
+data/raw/*.csv
+data/processed/
+data/staging/
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+*.zip

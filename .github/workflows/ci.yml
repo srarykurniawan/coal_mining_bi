@@ -1,0 +1,55 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: coal_mining_bi
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d coal_mining_bi"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: ci
+      PGPASSWORD: ci
+      PGDATABASE: coal_mining_bi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install system & python deps
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends graphviz shellcheck postgresql-client
+          pip install -r requirements.txt
+      - name: Lint (shell + compose)
+        run: |
+          shellcheck docker/entrypoint.sh
+          cp .env.example .env
+          docker compose config -q
+      - name: Generate synthetic data + validate (169 checks)
+        working-directory: python
+        run: python generate_data.py && python validate.py
+      - name: Create schema
+        working-directory: sql
+        run: psql -v ON_ERROR_STOP=1 -f 00_run_all.sql
+      - name: ETL full load (validated before COMMIT)
+        working-directory: python
+        run: python run_etl.py --mode full
+      - name: ETL incremental (idempotent)
+        working-directory: python
+        run: python run_etl.py --mode incremental
+      - name: DAX lint + identities
+        working-directory: python
+        run: python build_powerbi_docs.py

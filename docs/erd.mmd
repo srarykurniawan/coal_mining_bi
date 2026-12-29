@@ -1,0 +1,171 @@
+erDiagram
+    dim_mining_area ||--o{ dim_pit : "area_key"
+    dim_coal_type ||--o{ dim_pit : "coal_type_key"
+    dim_pit ||--o{ dim_equipment : "home_pit_key"
+    dim_mining_area ||--o{ dim_employee : "area_key"
+    dim_mining_area ||--o{ dim_stockpile : "area_key"
+    dim_date ||--o{ fact_production : "date_key"
+    dim_pit ||--o{ fact_production : "pit_key"
+    dim_shift ||--o{ fact_production : "shift_key"
+    dim_date ||--o{ fact_hauling : "date_key"
+    dim_equipment ||--o{ fact_hauling : "equipment_key"
+    dim_pit ||--o{ fact_hauling : "pit_key"
+    dim_shift ||--o{ fact_hauling : "shift_key"
+    dim_date ||--o{ fact_sales : "date_key"
+    dim_customer ||--o{ fact_sales : "customer_key"
+    dim_coal_type ||--o{ fact_sales : "coal_type_key"
+    dim_destination ||--o{ fact_sales : "destination_key"
+    dim_stockpile ||--o{ fact_sales : "stockpile_key"
+    dim_mining_area ||--o{ fact_sales : "area_key"
+    dim_date ||--o{ fact_inventory : "date_key"
+    dim_stockpile ||--o{ fact_inventory : "stockpile_key"
+    dim_coal_type ||--o{ fact_inventory : "coal_type_key"
+    dim_date ||--o{ fact_cost : "date_key"
+    dim_mining_area ||--o{ fact_cost : "area_key"
+    dim_cost_category ||--o{ fact_cost : "cost_category_key"
+    dim_date ||--o{ fact_equipment_usage : "date_key"
+    dim_equipment ||--o{ fact_equipment_usage : "equipment_key"
+    dim_shift ||--o{ fact_equipment_usage : "shift_key"
+    dim_date ||--o{ fact_maintenance : "date_key"
+    dim_equipment ||--o{ fact_maintenance : "equipment_key"
+    dim_date ||--o{ fact_fuel : "date_key"
+    dim_equipment ||--o{ fact_fuel : "equipment_key"
+    dim_date ||--o{ fact_coal_quality : "date_key"
+    dim_stockpile ||--o{ fact_coal_quality : "stockpile_key"
+    dim_coal_type ||--o{ fact_coal_quality : "coal_type_key"
+    dim_date ||--o{ fact_hse : "date_key"
+    dim_mining_area ||--o{ fact_hse : "area_key"
+    dim_incident_type ||--o{ fact_hse : "incident_type_key"
+    dim_employee ||--o{ fact_hse : "employee_key"
+    dim_date ||--o{ fact_hse_exposure : "date_key"
+    dim_mining_area ||--o{ fact_hse_exposure : "area_key"
+    dim_date ||--o{ fact_employee_perf : "date_key"
+    dim_employee ||--o{ fact_employee_perf : "employee_key"
+    dim_date ||--o{ fact_target : "date_key"
+    dim_mining_area ||--o{ fact_target : "area_key"
+    dim_date ||--o{ fact_weather : "date_key"
+    dim_mining_area ||--o{ fact_weather : "area_key"
+    dim_date {
+        integer date_key PK
+    }
+    dim_mining_area {
+        integer area_key PK
+    }
+    dim_coal_type {
+        integer coal_type_key PK
+    }
+    dim_pit {
+        integer pit_key PK
+        integer area_key FK
+        integer coal_type_key FK
+    }
+    dim_shift {
+        integer shift_key PK
+    }
+    dim_equipment {
+        integer equipment_key PK
+        integer home_pit_key FK
+    }
+    dim_employee {
+        integer employee_key PK
+        integer area_key FK
+    }
+    dim_customer {
+        integer customer_key PK
+    }
+    dim_destination {
+        integer destination_key PK
+    }
+    dim_stockpile {
+        integer stockpile_key PK
+        integer area_key FK
+    }
+    dim_cost_category {
+        integer cost_category_key PK
+    }
+    dim_incident_type {
+        integer incident_type_key PK
+    }
+    fact_production {
+        bigint production_id PK
+        integer date_key FK
+        integer pit_key FK
+        integer shift_key FK
+    }
+    fact_hauling {
+        bigint hauling_id PK
+        integer date_key FK
+        integer equipment_key FK
+        integer pit_key FK
+        integer shift_key FK
+    }
+    fact_sales {
+        bigint sales_id PK
+        integer date_key FK
+        integer customer_key FK
+        integer coal_type_key FK
+        integer destination_key FK
+        integer stockpile_key FK
+        integer area_key FK
+    }
+    fact_inventory {
+        bigint inventory_id PK
+        integer date_key FK
+        integer stockpile_key FK
+        integer coal_type_key FK
+    }
+    fact_cost {
+        bigint cost_id PK
+        integer date_key FK
+        integer area_key FK
+        integer cost_category_key FK
+    }
+    fact_equipment_usage {
+        bigint usage_id PK
+        integer date_key FK
+        integer equipment_key FK
+        integer shift_key FK
+    }
+    fact_maintenance {
+        bigint wo_id PK
+        integer date_key FK
+        integer equipment_key FK
+    }
+    fact_fuel {
+        bigint fuel_id PK
+        integer date_key FK
+        integer equipment_key FK
+    }
+    fact_coal_quality {
+        bigint sample_id PK
+        integer date_key FK
+        integer stockpile_key FK
+        integer coal_type_key FK
+    }
+    fact_hse {
+        bigint incident_id PK
+        integer date_key FK
+        integer area_key FK
+        integer incident_type_key FK
+        integer employee_key FK
+    }
+    fact_hse_exposure {
+        bigint exposure_id PK
+        integer date_key FK
+        integer area_key FK
+    }
+    fact_employee_perf {
+        bigint perf_id PK
+        integer date_key FK
+        integer employee_key FK
+    }
+    fact_target {
+        bigint target_id PK
+        integer date_key FK
+        integer area_key FK
+    }
+    fact_weather {
+        bigint weather_id PK
+        integer date_key FK
+        integer area_key FK
+    }

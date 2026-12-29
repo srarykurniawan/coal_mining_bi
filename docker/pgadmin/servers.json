@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Coal Mining BI (dwh)",
+      "Group": "Servers",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "coal_mining_bi",
+      "Username": "coal_admin",
+      "SSLMode": "prefer"
+    }
+  }
+}
